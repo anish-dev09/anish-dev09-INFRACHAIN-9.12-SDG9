@@ -106,15 +106,16 @@ export const useAuthStore = create<AuthState>()(
         }
 
         try {
-          // Create authentication message
-          const message = `Welcome to INFRACHAIN!\n\nSign this message to authenticate your wallet.\n\nWallet: ${walletAddress}\nTimestamp: ${Date.now()}`;
+          // 1. Request unique, time-limited, single-use challenge from backend
+          const challengeResponse = await apiService.getNonce(walletAddress);
+          const message = challengeResponse.message;
 
-          // Sign message with MetaMask
+          // 2. Sign the server-generated challenge with MetaMask
           const signature = await web3Service.signMessage(message);
 
-          // Try to login first
+          // 3. Authenticate with backend using cryptographic signature
           try {
-            const loginResponse = await apiService.login(walletAddress, signature);
+            const loginResponse = await apiService.login(walletAddress, signature, message);
 
             apiService.setToken(loginResponse.token);
             set({
@@ -122,19 +123,23 @@ export const useAuthStore = create<AuthState>()(
               isAuthenticated: true,
             });
 
-            toast.success(`Welcome back, ${loginResponse.user.name}!`);
+            toast.success(`Welcome back, ${loginResponse.user.name || 'Investor'}!`);
           } catch (loginError: any) {
-            // If login fails (user doesn't exist), register new user
-            if (loginError.response?.status === 404 || loginError.response?.status === 401) {
+            // If user does not exist (404), request a fresh challenge and register
+            if (loginError.response?.status === 404) {
               if (!email || !name) {
                 throw new Error('Email and name required for new users');
               }
+
+              const regChallenge = await apiService.getNonce(walletAddress);
+              const regSignature = await web3Service.signMessage(regChallenge.message);
 
               const registerResponse = await apiService.register({
                 walletAddress,
                 email,
                 name,
-                signature,
+                signature: regSignature,
+                message: regChallenge.message,
               });
 
               apiService.setToken(registerResponse.token);

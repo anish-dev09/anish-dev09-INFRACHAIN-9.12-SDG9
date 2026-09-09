@@ -85,6 +85,33 @@ async function main() {
   console.log(`INTEREST_CALCULATOR_ADDRESS=${calculatorAddress}`);
   console.log("");
 
+  // Auto-sync addresses.json across packages
+  const fs = require('fs');
+  const path = require('path');
+  const addressConfig = {
+    infrastructureBond: bondAddress,
+    bondIssuance: issuanceAddress,
+    milestoneManager: milestoneAddress,
+    interestCalculator: calculatorAddress,
+    network: hre.network.name,
+    timestamp: new Date().toISOString()
+  };
+
+  const addressJson = JSON.stringify(addressConfig, null, 2);
+  fs.writeFileSync(path.join(__dirname, '..', 'addresses.json'), addressJson);
+
+  const frontendContractsDir = path.join(__dirname, '..', '..', 'frontend', 'contracts');
+  if (fs.existsSync(frontendContractsDir)) {
+    fs.writeFileSync(path.join(frontendContractsDir, 'addresses.json'), addressJson);
+  }
+
+  const backendContractsDir = path.join(__dirname, '..', '..', 'backend', 'src', 'contracts');
+  if (fs.existsSync(backendContractsDir)) {
+    fs.writeFileSync(path.join(backendContractsDir, 'addresses.json'), addressJson);
+  }
+  console.log("✅ Synced addresses.json to contracts, frontend, and backend!");
+  console.log("");
+
   // Verification instructions
   if (hre.network.name !== "hardhat" && hre.network.name !== "localhost") {
     console.log("-------------------------------------------");
@@ -105,9 +132,13 @@ async function main() {
   };
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+if (require.main === module) {
+  main()
+    .then(() => process.exit(0))
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+}
+
+module.exports = { deployContracts: main };

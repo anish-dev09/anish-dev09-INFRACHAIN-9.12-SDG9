@@ -24,15 +24,15 @@ describe('INFRACHAIN API Integration Tests', function() {
   let testProjectId;
 
   // Increase timeout for integration tests
-  this.timeout(10000);
+  jest.setTimeout(10000);
 
-  before(async function() {
+  beforeAll(async function() {
     // TODO: Initialize app and test database
     // app = require('../server');
     // await setupTestDatabase();
   });
 
-  after(async function() {
+  afterAll(async function() {
     // TODO: Cleanup test database
     // await cleanupTestDatabase();
   });

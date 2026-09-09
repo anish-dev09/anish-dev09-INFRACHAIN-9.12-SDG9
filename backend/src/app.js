@@ -40,13 +40,34 @@ app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
 
 // Health check
-app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    message: 'INFRACHAIN API is running',
+app.get('/health', async (req, res) => {
+  let dbStatus = 'disconnected';
+  try {
+    const isDbConnected = await testConnection();
+    dbStatus = isDbConnected ? 'connected' : 'disconnected';
+  } catch (err) {
+    dbStatus = 'disconnected';
+  }
+
+  let blockchainStatus = 'disconnected';
+  try {
+    if (blockchainService.provider) {
+      await blockchainService.provider.getBlockNumber();
+      blockchainStatus = 'connected';
+    } else {
+      blockchainStatus = 'not_configured';
+    }
+  } catch (err) {
+    blockchainStatus = 'disconnected';
+  }
+
+  const isHealthy = dbStatus === 'connected';
+  res.status(isHealthy ? 200 : 503).json({
+    status: isHealthy ? 'OK' : 'DEGRADED',
+    message: isHealthy ? 'INFRACHAIN API is running' : 'INFRACHAIN API is operating in degraded mode',
     timestamp: new Date().toISOString(),
-    database: 'connected',
-    blockchain: 'connected'
+    database: dbStatus,
+    blockchain: blockchainStatus
   });
 });
 
@@ -80,10 +101,12 @@ const startServer = async () => {
     // Test database connection
     const dbConnected = await testConnection();
     
-    // Sync database models (development only)
-    if (process.env.NODE_ENV === 'development') {
+    // Sync database models (development only, when database is connected)
+    if (process.env.NODE_ENV === 'development' && dbConnected) {
       await sequelize.sync({ alter: false });
       console.log('✅ Database models synchronized');
+    } else if (!dbConnected) {
+      console.warn('⚠️  Skipping database sync: Database is disconnected');
     }
 
     // Start blockchain event listeners
@@ -122,9 +145,11 @@ const startServer = async () => {
   }
 };
 
-startServer().catch(err => {
-  console.error('Startup error:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch(err => {
+    console.error('Startup error:', err);
+    process.exit(1);
+  });
+}
 
 module.exports = app;

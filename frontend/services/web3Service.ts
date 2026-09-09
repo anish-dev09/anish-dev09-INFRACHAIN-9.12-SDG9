@@ -293,7 +293,7 @@ class Web3Service {
       const amountInWei = ethers.parseUnits(amount, 18);
 
       const tx = await bondContract.approve(spenderAddress, amountInWei);
-      toast.info('Approval transaction submitted...');
+      toast('Approval transaction submitted...', { icon: 'ℹ️' });
 
       const receipt = await tx.wait();
       toast.success('Token spending approved!');
@@ -391,7 +391,8 @@ class Web3Service {
       const receipt = await this.provider.waitForTransaction(txHash, 1);
 
       if (receipt && receipt.status === 1) {
-        onUpdate({ status: 'confirmed', confirmations: receipt.confirmations });
+        const confirmations = typeof receipt.confirmations === 'function' ? await receipt.confirmations() : 1;
+        onUpdate({ status: 'confirmed', confirmations });
       } else {
         onUpdate({ status: 'failed' });
       }
@@ -464,7 +465,7 @@ class Web3Service {
       return events.map(event => ({
         blockNumber: event.blockNumber,
         transactionHash: event.transactionHash,
-        args: event.args,
+        args: 'args' in event ? (event as any).args : undefined,
       }));
     } catch (error) {
       console.error('Error getting transaction history:', error);
@@ -480,7 +481,7 @@ class Web3Service {
     // In production, this would call a faucet contract or admin function
     console.log(`Mock airdrop of ${amount} tokens to ${address}`);
     
-    toast.info('🎁 Mock token airdrop initiated!');
+    toast('🎁 Mock token airdrop initiated!', { icon: 'ℹ️' });
     
     // Simulate transaction
     return new Promise((resolve) => {

@@ -3,12 +3,33 @@ const hre = require("hardhat");
 async function main() {
   console.log("🏗️  Creating demo project and test investment...\n");
 
-  // Contract addresses from deployment
-  const BOND_ISSUANCE_ADDRESS = process.env.BOND_ISSUANCE_ADDRESS;
-  const MILESTONE_MANAGER_ADDRESS = process.env.MILESTONE_MANAGER_ADDRESS;
+  // Contract addresses from deployment or addresses.json
+  const fs = require('fs');
+  const path = require('path');
+
+  let BOND_ISSUANCE_ADDRESS = process.env.BOND_ISSUANCE_ADDRESS;
+  let MILESTONE_MANAGER_ADDRESS = process.env.MILESTONE_MANAGER_ADDRESS;
+
+  const addressesPath = path.join(__dirname, '..', 'addresses.json');
+  if ((!BOND_ISSUANCE_ADDRESS || !MILESTONE_MANAGER_ADDRESS) && fs.existsSync(addressesPath)) {
+    try {
+      const addresses = JSON.parse(fs.readFileSync(addressesPath, 'utf8'));
+      BOND_ISSUANCE_ADDRESS = BOND_ISSUANCE_ADDRESS || addresses.bondIssuance;
+      MILESTONE_MANAGER_ADDRESS = MILESTONE_MANAGER_ADDRESS || addresses.milestoneManager;
+    } catch (e) {}
+  }
+
+  const code = BOND_ISSUANCE_ADDRESS ? await hre.ethers.provider.getCode(BOND_ISSUANCE_ADDRESS) : "0x";
+  if ((!BOND_ISSUANCE_ADDRESS || code === "0x") && hre.network.name === "hardhat") {
+    console.log("ℹ️  Running on in-memory Hardhat network; deploying contracts first...\n");
+    const { deployContracts } = require("./deploy");
+    const deployed = await deployContracts();
+    BOND_ISSUANCE_ADDRESS = deployed.bondIssuance;
+    MILESTONE_MANAGER_ADDRESS = deployed.milestoneManager;
+  }
 
   if (!BOND_ISSUANCE_ADDRESS || !MILESTONE_MANAGER_ADDRESS) {
-    console.error("❌ Please set contract addresses in .env file");
+    console.error("❌ Please set contract addresses in .env file or run scripts/deploy.js first");
     process.exit(1);
   }
 
@@ -31,9 +52,9 @@ async function main() {
   console.log("✅ Project created with ID: 1\n");
 
   // 2. Make Test Investment
-  console.log("💰 Making test investment of 10 MATIC...");
+  console.log("💰 Making test investment of 1000 MATIC...");
   const investTx = await bondIssuance.connect(investor).investInProject(1, {
-    value: hre.ethers.parseEther("10")
+    value: hre.ethers.parseEther("1000")
   });
   await investTx.wait();
   console.log("✅ Investment successful!\n");
@@ -82,8 +103,8 @@ async function main() {
   console.log("Funding Goal:   ", hre.ethers.formatEther(fundingGoal), "MATIC");
   console.log("Funds Raised:   ", hre.ethers.formatEther(fundsRaised), "MATIC");
   console.log("Funds Released: ", hre.ethers.formatEther(fundsReleased), "MATIC");
-  console.log("Interest Rate:  ", interestRate / 100, "%");
-  console.log("Duration:       ", duration, "months");
+  console.log("Interest Rate:  ", Number(interestRate) / 100, "%");
+  console.log("Duration:       ", duration.toString(), "months");
   console.log("Status:         ", isActive ? "Active" : "Inactive");
   console.log("");
 

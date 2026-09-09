@@ -2,14 +2,56 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { ethers } = require('ethers');
 const bcrypt = require('bcrypt');
+const challengeService = require('../services/challengeService');
 
 class AuthController {
+  /**
+   * Get unique challenge nonce for wallet authentication
+   * @route GET /api/auth/nonce
+   */
+  async getNonce(req, res) {
+    try {
+      const walletAddress = req.query.walletAddress || req.body.walletAddress;
+
+      if (!walletAddress) {
+        return res.status(400).json({
+          success: false,
+          message: 'walletAddress parameter is required'
+        });
+      }
+
+      if (!challengeService.isValidAddress(walletAddress)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid Ethereum wallet address format'
+        });
+      }
+
+      const challenge = challengeService.generateChallenge(walletAddress);
+
+      res.json({
+        success: true,
+        nonce: challenge.nonce,
+        message: challenge.message,
+        expiresAt: challenge.expiresAt,
+        issuedAt: challenge.issuedAt
+      });
+    } catch (error) {
+      console.error('getNonce error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to generate authentication challenge',
+        error: error.message
+      });
+    }
+  }
+
   /**
    * Register new user with wallet
    */
   async register(req, res) {
     try {
-      const { walletAddress, email, name, signature } = req.body;
+      const { walletAddress, email, name, signature, message } = req.body;
 
       if (!walletAddress || !email || !name || !signature) {
         return res.status(400).json({ 
@@ -18,8 +60,16 @@ class AuthController {
         });
       }
 
-      // Normalize wallet address
-      const normalizedAddress = walletAddress.toLowerCase();
+      // Cryptographically verify the challenge signature
+      const verification = challengeService.verifySignature(walletAddress, signature, message);
+      if (!verification.success) {
+        return res.status(401).json({
+          success: false,
+          message: verification.error
+        });
+      }
+
+      const normalizedAddress = verification.walletAddress;
 
       // Check if user already exists
       const existingUser = await User.findOne({ 
@@ -52,7 +102,7 @@ class AuthController {
           walletAddress: user.walletAddress,
           role: user.role 
         },
-        process.env.JWT_SECRET,
+        process.env.JWT_SECRET || 'infrachain-default-jwt-secret',
         { expiresIn: '7d' }
       );
 
@@ -88,7 +138,7 @@ class AuthController {
    */
   async login(req, res) {
     try {
-      const { walletAddress, signature } = req.body;
+      const { walletAddress, signature, message } = req.body;
 
       if (!walletAddress || !signature) {
         return res.status(400).json({ 
@@ -97,8 +147,16 @@ class AuthController {
         });
       }
 
-      // Normalize wallet address
-      const normalizedAddress = walletAddress.toLowerCase();
+      // Cryptographically verify the challenge signature
+      const verification = challengeService.verifySignature(walletAddress, signature, message);
+      if (!verification.success) {
+        return res.status(401).json({
+          success: false,
+          message: verification.error
+        });
+      }
+
+      const normalizedAddress = verification.walletAddress;
 
       // Find user
       const user = await User.findOne({ 
@@ -126,7 +184,7 @@ class AuthController {
           walletAddress: user.walletAddress,
           role: user.role 
         },
-        process.env.JWT_SECRET,
+        process.env.JWT_SECRET || 'infrachain-default-jwt-secret',
         { expiresIn: '7d' }
       );
 
@@ -165,19 +223,31 @@ class AuthController {
       const { walletAddress, signature, message } = req.body;
 
       if (!walletAddress || !signature) {
-        return res.status(400).json({ error: 'Missing required fields' });
+        return res.status(400).json({ error: 'Missing required fields: walletAddress and signature are required' });
       }
 
+      // Cryptographically verify the challenge signature
+      const verification = challengeService.verifySignature(walletAddress, signature, message);
+      if (!verification.success) {
+        return res.status(401).json({ error: verification.error });
+      }
+
+      const normalizedAddress = verification.walletAddress;
+
       // Find or create user
-      let user = await User.findOne({ where: { walletAddress: walletAddress.toLowerCase() } });
+      let user = await User.findOne({ where: { walletAddress: normalizedAddress } });
       
       if (!user) {
         user = await User.create({
-          walletAddress: walletAddress.toLowerCase(),
+          walletAddress: normalizedAddress,
           role: 'investor',
           kycStatus: 'pending',
           isActive: true
         });
+      }
+
+      if (!user.isActive) {
+        return res.status(401).json({ error: 'Account is inactive' });
       }
 
       // Generate JWT
@@ -187,7 +257,7 @@ class AuthController {
           walletAddress: user.walletAddress,
           role: user.role 
         },
-        process.env.JWT_SECRET,
+        process.env.JWT_SECRET || 'infrachain-default-jwt-secret',
         { expiresIn: '7d' }
       );
 
@@ -303,25 +373,6 @@ class AuthController {
     }
   }
 
-  /**
-   * Request nonce for wallet signature
-   */
-  async getNonce(req, res) {
-    try {
-      const { walletAddress } = req.query;
-      
-      if (!walletAddress) {
-        return res.status(400).json({ error: 'Wallet address required' });
-      }
-
-      const message = `Sign this message to authenticate with INFRACHAIN.\n\nWallet: ${walletAddress}\nTimestamp: ${Date.now()}`;
-      
-      res.json({ message });
-    } catch (error) {
-      console.error('Get nonce error:', error);
-      res.status(500).json({ error: 'Failed to generate nonce' });
-    }
-  }
 
   /**
    * Email signup (register with email and password)

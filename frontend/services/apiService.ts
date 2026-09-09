@@ -76,10 +76,16 @@ class ApiService {
   }
 
   // Authentication endpoints
-  async login(walletAddress: string, signature: string) {
+  async getNonce(walletAddress: string) {
+    const response = await this.api.get(`/auth/nonce?walletAddress=${walletAddress}`);
+    return response.data;
+  }
+
+  async login(walletAddress: string, signature: string, message?: string) {
     const response = await this.api.post('/auth/login', {
       walletAddress,
       signature,
+      message,
     });
     return response.data;
   }
@@ -89,6 +95,7 @@ class ApiService {
     email: string;
     name: string;
     signature: string;
+    message?: string;
   }) {
     const response = await this.api.post('/auth/register', userData);
     return response.data;
