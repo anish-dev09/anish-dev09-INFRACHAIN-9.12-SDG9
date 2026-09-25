@@ -108,7 +108,7 @@ contract InfrastructureBond is ERC20, AccessControl, Pausable, ReentrancyGuard {
         
         // Interest = (balance × rate × days) / (365 × 100)
         // Using basis points for precision (rate is in percentage)
-        uint256 interest = (balance * annualRatePercent * daysHeld) / (365 * 100);
+        uint256 interest = (balance * annualRatePercent * daysHeld) / (365 * 10000);
         
         return interest;
     }
@@ -154,29 +154,15 @@ contract InfrastructureBond is ERC20, AccessControl, Pausable, ReentrancyGuard {
     }
     
     /**
-     * @dev Override transfer to add pause functionality
+     * @dev Override _update to add pause functionality
      */
-    function transfer(address to, uint256 amount) 
-        public 
-        virtual 
-        override 
-        whenNotPaused 
-        returns (bool) 
+    function _update(address from, address to, uint256 value)
+        internal
+        virtual
+        override
+        whenNotPaused
     {
-        return super.transfer(to, amount);
-    }
-    
-    /**
-     * @dev Override transferFrom to add pause functionality
-     */
-    function transferFrom(address from, address to, uint256 amount) 
-        public 
-        virtual 
-        override 
-        whenNotPaused 
-        returns (bool) 
-    {
-        return super.transferFrom(from, to, amount);
+        super._update(from, to, value);
     }
     
     /**

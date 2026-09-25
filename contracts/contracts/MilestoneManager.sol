@@ -104,7 +104,7 @@ contract MilestoneManager is AccessControl, ReentrancyGuard {
         uint256 totalPendingFunds = 0;
         Milestone[] storage milestones = projectMilestones[projectId];
         for (uint256 i = 0; i < milestones.length; i++) {
-            if (milestones[i].status != MilestoneStatus.Completed) {
+            if (milestones[i].status != MilestoneStatus.Completed && milestones[i].status != MilestoneStatus.Failed) {
                 totalPendingFunds += milestones[i].fundsToRelease;
             }
         }

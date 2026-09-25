@@ -71,7 +71,7 @@ const Project = sequelize.define('Project', {
     allowNull: false
   },
   images: {
-    type: DataTypes.ARRAY(DataTypes.STRING),
+    type: DataTypes.JSONB,
     defaultValue: []
   },
   documents: {
@@ -91,7 +91,7 @@ const Project = sequelize.define('Project', {
     allowNull: true
   },
   sdgGoals: {
-    type: DataTypes.ARRAY(DataTypes.INTEGER),
+    type: DataTypes.JSONB,
     defaultValue: [9],
     comment: 'UN SDG goals addressed (default: SDG 9 - Infrastructure)'
   },

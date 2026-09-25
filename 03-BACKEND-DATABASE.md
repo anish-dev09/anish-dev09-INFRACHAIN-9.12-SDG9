@@ -1309,6 +1309,48 @@ module.exports = (sequelize) => {
 
 ---
 
+### **7. OPERATIONAL MONITORING**
+
+#### **GET /health**
+Independently assesses the API process, PostgreSQL connectivity, and blockchain RPC connectivity. It returns an accurate `healthy`, `degraded`, or `unhealthy` state based on dependency availability.
+
+```json
+Request: GET /health
+
+Response (200 OK - All Healthy):
+{
+  "status": "HEALTHY",
+  "message": "INFRACHAIN API is running normally",
+  "timestamp": "2026-09-09T18:00:00.000Z",
+  "database": "connected",
+  "blockchain": "connected"
+}
+
+Response (200 OK - Degraded):
+{
+  "status": "DEGRADED",
+  "message": "INFRACHAIN API is running in degraded mode (Blockchain RPC unavailable)",
+  "timestamp": "2026-09-09T18:00:00.000Z",
+  "database": "connected",
+  "blockchain": "disconnected" // or "not_configured"
+}
+
+Response (503 Service Unavailable - Unhealthy):
+{
+  "status": "UNHEALTHY",
+  "message": "INFRACHAIN API is unhealthy (Database unavailable)",
+  "timestamp": "2026-09-09T18:00:00.000Z",
+  "database": "disconnected",
+  "blockchain": "connected" // or disconnected
+}
+```
+**Status Matrix:**
+- **HEALTHY:** Both Database and Blockchain RPC are accessible.
+- **DEGRADED:** Database is accessible, but Blockchain RPC is unreachable or timing out. (API can serve off-chain data).
+- **UNHEALTHY:** Database is unreachable (Critical failure). Returns 503.
+
+---
+
 ## ✅ Completion Checklist for Phases 3-4
 
 - [ ] Express.js server setup complete

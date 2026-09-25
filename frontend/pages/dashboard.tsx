@@ -22,25 +22,44 @@ export default function Dashboard() {
   const generatePerformanceHistory = useCallback((investmentData: any[]) => {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const history = [];
+    const now = new Date();
 
-    for (let i = 0; i < 6; i++) {
-      const monthIndex = (new Date().getMonth() - 5 + i + 12) % 12;
-      const monthProgress = i / 6; // 0 to 0.83
+    for (let i = 5; i >= 0; i--) {
+      const targetDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const targetMonthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
 
-      // Simulate portfolio growth with some volatility
-      const portfolioValue = totalInvested * (1 + monthProgress * 0.15 + Math.random() * 0.05);
-      // Benchmark grows steadily at lower rate
-      const benchmark = totalInvested * (1 + monthProgress * 0.08);
+      let cumulativeInvested = 0;
+      let accruedInterest = 0;
+
+      investmentData.forEach((inv: any) => {
+        if (!inv.createdAt) return;
+        const invDate = new Date(inv.createdAt);
+        if (invDate <= targetMonthEnd) {
+          const investedAmount = parseFloat(inv.amount) || 0;
+          cumulativeInvested += investedAmount;
+          
+          if (inv.project && inv.project.interestRateAnnual) {
+            const monthsElapsed = (targetMonthEnd.getTime() - invDate.getTime()) / (1000 * 60 * 60 * 24 * 30.44);
+            if (monthsElapsed > 0) {
+               const annualInterest = (investedAmount * parseFloat(inv.project.interestRateAnnual)) / 100;
+               accruedInterest += (annualInterest / 12) * monthsElapsed;
+            }
+          }
+        }
+      });
+
+      // Simple 5% annual benchmark on cumulative principal for comparison
+      const benchmarkInterest = cumulativeInvested * (0.05 / 12) * (5 - i);
 
       history.push({
-        month: months[monthIndex],
-        portfolio: Math.round(portfolioValue),
-        benchmark: Math.round(benchmark),
+        month: months[targetDate.getMonth()],
+        portfolioValue: cumulativeInvested > 0 ? Math.round(cumulativeInvested + accruedInterest) : 0,
+        benchmark: cumulativeInvested > 0 ? Math.round(cumulativeInvested + benchmarkInterest) : 0,
       });
     }
 
     setPerformanceHistory(history);
-  }, [totalInvested]);
+  }, []);
 
   const loadDashboardData = useCallback(async () => {
     try {
@@ -50,13 +69,16 @@ export default function Dashboard() {
       if (response.data) {
         loadInvestments(response.data);
         
-        // Calculate monthly interest
+        // Calculate monthly interest based on actual project rates
         const interest = response.data.reduce((sum: number, inv: any) => {
-          return sum + (inv.interestEarned || 0);
+          if (!inv.project || !inv.project.interestRateAnnual || !inv.amount) return sum;
+          const investedAmount = parseFloat(inv.amount);
+          const annualInterest = (investedAmount * parseFloat(inv.project.interestRateAnnual)) / 100;
+          return sum + (annualInterest / 12);
         }, 0);
         setMonthlyInterest(interest);
 
-        // Generate performance history data (mock)
+        // Generate performance history based on actual investment dates
         generatePerformanceHistory(response.data);
       }
     } catch (error) {
@@ -72,15 +94,29 @@ export default function Dashboard() {
   }, [loadDashboardData]);
 
   // Transform investments to portfolio format for InvestorAnalytics
-  const portfolioData = investments.map((inv: any) => ({
-    projectId: inv.projectId,
-    projectName: inv.projectName || 'Unknown Project',
-    invested: inv.amount || 0,
-    currentValue: inv.amount * (1 + (Math.random() * 0.3 - 0.1)), // Mock current value with +/- 10% variance
-    tokens: inv.tokens || 0,
-    roi: ((inv.amount * (1 + (Math.random() * 0.3 - 0.1)) - inv.amount) / inv.amount) * 100,
-    category: inv.category || 'Infrastructure',
-  }));
+  const portfolioData = investments.map((inv: any) => {
+    const investedAmount = parseFloat(inv.amount) || 0;
+    let accruedInterest = 0;
+    
+    if (inv.project && inv.project.interestRateAnnual && inv.createdAt) {
+      const createdDate = new Date(inv.createdAt);
+      const monthsElapsed = (new Date().getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24 * 30.44);
+      const annualInterest = (investedAmount * parseFloat(inv.project.interestRateAnnual)) / 100;
+      accruedInterest = (annualInterest / 12) * Math.max(0, monthsElapsed);
+    }
+    
+    const calculatedCurrentValue = investedAmount + accruedInterest;
+    
+    return {
+      projectId: inv.projectId,
+      projectName: inv.project?.name || 'Unknown Project',
+      invested: investedAmount,
+      currentValue: calculatedCurrentValue,
+      tokens: parseFloat(inv.tokensMinted) || 0,
+      roi: investedAmount > 0 ? (accruedInterest / investedAmount) * 100 : 0,
+      category: inv.project?.category || 'Infrastructure',
+    };
+  });
 
   const currentValue = portfolioData.reduce((sum: number, p: any) => sum + p.currentValue, 0);
   const totalROI = totalInvested > 0 ? ((currentValue - totalInvested) / totalInvested) * 100 : 0;

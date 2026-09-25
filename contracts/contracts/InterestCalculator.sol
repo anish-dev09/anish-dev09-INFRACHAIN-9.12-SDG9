@@ -81,19 +81,21 @@ contract InterestCalculator is AccessControl, ReentrancyGuard {
         address investor,
         uint256 projectId
     ) public view returns (uint256) {
+        // Get last accrual date to safely return accrued amount on early return
+        AccrualInfo memory accrual = accruals[investor][projectId];
+
         // Get investor's token balance
         uint256 tokensHeld = bondToken.balanceOf(investor);
-        if (tokensHeld == 0) return 0;
+        if (tokensHeld == 0) return accrual.accruedAmount;
         
         // Get user's investment in this project
         uint256 investment = bondIssuance.getUserInvestment(investor, projectId);
-        if (investment == 0) return 0;
+        if (investment == 0) return accrual.accruedAmount;
         
         // Get project interest rate
         (, , , , uint256 interestRate, , ) = bondIssuance.getProject(projectId);
         
         // Get last accrual date
-        AccrualInfo memory accrual = accruals[investor][projectId];
         uint256 lastDate = accrual.lastAccrualDate;
         if (lastDate == 0) {
             // Use current timestamp if never accrued before
@@ -104,9 +106,9 @@ contract InterestCalculator is AccessControl, ReentrancyGuard {
         uint256 daysPassed = (block.timestamp - lastDate) / 1 days;
         if (daysPassed == 0) return accrual.accruedAmount;
         
-        // Calculate interest: (tokens × rate × days) / (365 × 100)
+        // Calculate interest: (tokens × rate × days) / (365 × 10000)
         // Interest rate is in basis points (850 = 8.5%)
-        uint256 newInterest = (tokensHeld * interestRate * daysPassed) / (365 * 100);
+        uint256 newInterest = (tokensHeld * interestRate * daysPassed) / (365 * 10000);
         
         return accrual.accruedAmount + newInterest;
     }
@@ -154,8 +156,7 @@ contract InterestCalculator is AccessControl, ReentrancyGuard {
         require(claimableAmount > 0, "No interest to claim");
         
         // Calculate tokens to mint based on interest amount
-        uint256 tokenValue = bondToken.getTokenValue();
-        uint256 tokensToMint = (claimableAmount * 10**18) / (tokenValue * 10**18 / 100);
+        uint256 tokensToMint = claimableAmount;
         require(tokensToMint > 0, "Interest too small to claim");
         
         // Update accrual state

@@ -147,9 +147,9 @@ contract BondIssuance is AccessControl, ReentrancyGuard, Pausable {
             "Investment exceeds funding goal"
         );
         
-        // Calculate tokens to mint (1 token = TOKEN_VALUE in wei)
+        // Calculate tokens to mint
         uint256 tokenValue = bondToken.getTokenValue();
-        uint256 tokensToMint = (msg.value * 10**18) / (tokenValue * 10**18 / 100);
+        uint256 tokensToMint = msg.value / tokenValue;
         require(tokensToMint > 0, "Investment too small");
         
         // Update project and global state

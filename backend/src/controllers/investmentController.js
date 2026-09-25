@@ -75,6 +75,64 @@ class InvestmentController {
   }
 
   /**
+   * Validate investment intent before processing on-chain
+   */
+  async validateInvestment(req, res) {
+    try {
+      const { projectId, amount } = req.body;
+
+      if (!projectId || !amount) {
+        return res.status(400).json({ error: 'Missing projectId or amount' });
+      }
+
+      if (parseFloat(amount) <= 0) {
+        return res.status(400).json({ error: 'Investment amount must be greater than zero' });
+      }
+
+      const project = await Project.findByPk(projectId);
+      if (!project) {
+        return res.status(404).json({ error: 'Project not found' });
+      }
+
+      if (project.status !== 'active') {
+        return res.status(400).json({ error: 'Project is not currently accepting investments' });
+      }
+
+      const fundsRaised = parseFloat(project.fundsRaised) || 0;
+      const fundingGoal = parseFloat(project.fundingGoal);
+      const investmentAmount = parseFloat(amount);
+
+      if (fundsRaised + investmentAmount > fundingGoal) {
+        return res.status(400).json({ 
+          error: 'Investment exceeds remaining funding goal capacity',
+          remainingCapacity: fundingGoal - fundsRaised
+        });
+      }
+
+      // Ensure user KYC is verified (Assuming KYC is implemented; check user profile)
+      const user = await User.findByPk(req.userId);
+      if (!user) {
+         return res.status(404).json({ error: 'User not found' });
+      }
+      if (user.kycStatus !== 'verified') {
+         return res.status(403).json({ error: 'KYC must be verified to invest' });
+      }
+
+      return res.status(200).json({ 
+        valid: true,
+        project: {
+           id: project.id,
+           projectId: project.projectId,
+           name: project.name
+        }
+      });
+    } catch (error) {
+      console.error('Validate investment error:', error);
+      res.status(500).json({ error: 'Failed to validate investment' });
+    }
+  }
+
+  /**
    * Record investment after blockchain transaction
    */
   async recordInvestment(req, res) {

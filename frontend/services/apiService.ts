@@ -165,6 +165,11 @@ class ApiService {
     return response.data;
   }
 
+  async validateInvestment(projectId: string, amount: number) {
+    const response = await this.api.post('/investments/validate', { projectId, amount });
+    return response.data;
+  }
+
   async getInvestmentById(id: string) {
     const response = await this.api.get(`/investments/${id}`);
     return response.data;

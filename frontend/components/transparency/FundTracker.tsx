@@ -6,13 +6,7 @@ interface FundData {
   targetFunding: number;
   fundsReleased: number;
   fundsLocked: number;
-  utilization: {
-    construction: number;
-    equipment: number;
-    labor: number;
-    materials: number;
-    other: number;
-  };
+  fundsLocked: number;
 }
 
 interface FundTrackerProps {
@@ -35,12 +29,9 @@ export default function FundTracker({ data }: FundTrackerProps) {
   const fundingProgress = (data.totalRaised / data.targetFunding) * 100;
   const releaseProgress = (data.fundsReleased / data.totalRaised) * 100;
 
-  const utilizationData = [
-    { name: 'Construction', value: data.utilization.construction, color: COLORS.construction },
-    { name: 'Equipment', value: data.utilization.equipment, color: COLORS.equipment },
-    { name: 'Labor', value: data.utilization.labor, color: COLORS.labor },
-    { name: 'Materials', value: data.utilization.materials, color: COLORS.materials },
-    { name: 'Other', value: data.utilization.other, color: COLORS.other },
+  const fundStatusData = [
+    { name: 'Funds Released', value: data.fundsReleased, color: COLORS.released },
+    { name: 'Funds Locked (Escrow)', value: data.fundsLocked, color: COLORS.locked },
   ];
 
   const formatCurrency = (amount: number) => {
@@ -141,16 +132,16 @@ export default function FundTracker({ data }: FundTrackerProps) {
         </div>
       </div>
 
-      {/* Fund Utilization Breakdown */}
+      {/* Fund Status Breakdown */}
       <div>
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Fund Utilization Breakdown</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Fund Status Breakdown</h3>
         <div className="grid md:grid-cols-2 gap-6">
           {/* Pie Chart */}
           <div className="flex items-center justify-center">
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
                 <Pie
-                  data={utilizationData}
+                  data={fundStatusData}
                   cx="50%"
                   cy="50%"
                   labelLine={false}
@@ -159,7 +150,7 @@ export default function FundTracker({ data }: FundTrackerProps) {
                   fill="#8884d8"
                   dataKey="value"
                 >
-                  {utilizationData.map((entry, index) => (
+                  {fundStatusData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
@@ -169,8 +160,8 @@ export default function FundTracker({ data }: FundTrackerProps) {
           </div>
 
           {/* Legend with Amounts */}
-          <div className="space-y-3">
-            {utilizationData.map((item) => (
+          <div className="space-y-3 flex flex-col justify-center">
+            {fundStatusData.map((item) => (
               <div key={item.name} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                 <div className="flex items-center gap-3">
                   <div
@@ -184,9 +175,9 @@ export default function FundTracker({ data }: FundTrackerProps) {
             ))}
             <div className="pt-3 border-t border-gray-200">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-gray-900">Total Utilized</span>
-                <span className="text-lg font-bold text-blue-600">
-                  {formatCurrency(data.fundsReleased)}
+                <span className="font-semibold text-gray-900">Total Raised</span>
+                <span className="text-lg font-bold text-green-600">
+                  {formatCurrency(data.totalRaised)}
                 </span>
               </div>
             </div>

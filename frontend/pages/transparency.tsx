@@ -53,46 +53,20 @@ export default function TransparencyPage() {
     totalFundsReleased: 0,
   });
 
-  // Mock data for Phase 9 components
+  // Phase 9 components data
   const [fundData, setFundData] = useState({
     totalRaised: 0,
     targetFunding: 0,
     fundsReleased: 0,
     fundsLocked: 0,
-    utilization: {
-      construction: 0,
-      equipment: 0,
-      labor: 0,
-      materials: 0,
-      other: 0,
-    },
   });
 
   const [impactData, setImpactData] = useState({
-    infrastructure: {
-      roadsBuilt: 145,
-      bridgesCompleted: 23,
-      schoolsPowered: 89,
-      hospitalsPowered: 34,
-      waterSupplyProjects: 67,
-    },
-    social: {
-      livesImpacted: 1250000,
-      jobsCreated: 45000,
-      communitiesServed: 234,
-      dailyBeneficiaries: 380000,
-    },
-    environmental: {
-      carbonFootprintReduction: 125000,
-      renewableEnergyMW: 567,
-      treesPlanted: 78900,
-      wasteReduced: 45600,
-    },
+    infrastructure: null, // Removed mocked numbers
+    social: null, // Removed mocked numbers
+    environmental: null, // Removed mocked numbers
     sdgAlignment: {
-      sdg9Score: 92,
-      sdg11Score: 87,
-      sdg13Score: 79,
-      sdg7Score: 85,
+      goals: [] as number[],
     },
   });
 
@@ -115,32 +89,36 @@ export default function TransparencyPage() {
       setProjects(response.data);
 
       // Calculate platform statistics
+      const totalFunding = response.data.reduce((sum: number, p: any) => sum + (parseFloat(p.fundingGoal) || 0), 0);
+      const totalRaised = response.data.reduce((sum: number, p: any) => sum + (parseFloat(p.fundsRaised) || 0), 0);
+      const totalFundsReleased = response.data.reduce((sum: number, p: any) => sum + (parseFloat(p.fundsReleased) || 0), 0);
+      
       const stats = {
         totalProjects: response.data.length,
-        totalFunding: response.data.reduce((sum: number, p: Project) => sum + p.currentFunding, 0),
+        totalFunding: totalRaised,
         totalInvestors: response.data.reduce((sum: number, p: any) => sum + (p.investorCount || 0), 0),
-        totalFundsReleased: response.data.reduce((sum: number, p: any) => sum + (p.fundsReleased || 0), 0),
+        totalFundsReleased: totalFundsReleased,
       };
       setPlatformStats(stats);
 
-      // Set fund data for FundTracker
+      // Set fund data for FundTracker using real platform aggregates
       setFundData({
-        totalRaised: stats.totalFunding,
-        targetFunding: stats.totalFunding * 1.5, // Mock target
-        fundsReleased: stats.totalFundsReleased || stats.totalFunding * 0.6,
-        fundsLocked: stats.totalFunding * 0.4,
-        utilization: {
-          construction: stats.totalFundsReleased * 0.45 || stats.totalFunding * 0.27,
-          equipment: stats.totalFundsReleased * 0.25 || stats.totalFunding * 0.15,
-          labor: stats.totalFundsReleased * 0.15 || stats.totalFunding * 0.09,
-          materials: stats.totalFundsReleased * 0.10 || stats.totalFunding * 0.06,
-          other: stats.totalFundsReleased * 0.05 || stats.totalFunding * 0.03,
-        },
+        totalRaised: totalRaised,
+        targetFunding: totalFunding, 
+        fundsReleased: totalFundsReleased,
+        fundsLocked: totalRaised - totalFundsReleased,
       });
 
       // Auto-select first project
       if (response.data.length > 0) {
         setSelectedProject(response.data[0]);
+        // Update impact data with actual SDG goals of selected project
+        setImpactData(prev => ({
+          ...prev,
+          sdgAlignment: {
+            goals: response.data[0].sdgGoals || [],
+          }
+        }));
       }
     } catch (error) {
       console.error('Failed to load projects:', error);
@@ -168,99 +146,11 @@ export default function TransparencyPage() {
         deliverables: m.deliverables || ['Key deliverable 1', 'Key deliverable 2'],
       }));
       
-      setMilestonesData(transformedMilestones.length > 0 ? transformedMilestones : [
-        {
-          id: '1',
-          name: 'Site Preparation & Foundation',
-          description: 'Land acquisition, environmental clearance, and foundation work',
-          targetDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
-          completedDate: new Date(Date.now() - 85 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'completed',
-          fundReleaseAmount: 5000000,
-          progressPercentage: 100,
-          deliverables: ['Land acquisition completed', 'Environmental clearance obtained', 'Foundation work done'],
-        },
-        {
-          id: '2',
-          name: 'Primary Construction',
-          description: 'Main structural development and core infrastructure',
-          targetDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-          completedDate: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'completed',
-          fundReleaseAmount: 8000000,
-          progressPercentage: 100,
-          deliverables: ['Structural framework completed', 'Core systems installed'],
-        },
-        {
-          id: '3',
-          name: 'Equipment Installation',
-          description: 'Installation of machinery and technical equipment',
-          targetDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'in-progress',
-          fundReleaseAmount: 6000000,
-          progressPercentage: 65,
-          deliverables: ['Primary equipment installed', 'Testing phase initiated'],
-        },
-        {
-          id: '4',
-          name: 'Testing & Commissioning',
-          description: 'System testing, quality assurance, and final commissioning',
-          targetDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'pending',
-          fundReleaseAmount: 4000000,
-          progressPercentage: 0,
-          deliverables: ['Safety testing', 'Performance validation', 'Final commissioning'],
-        },
-      ]);
-      
+      setMilestonesData(transformedMilestones);
       setMilestones(milestones);
     } catch (error) {
       console.error('Failed to load milestones:', error);
-      // Set default milestones if API fails
-      setMilestonesData([
-        {
-          id: '1',
-          name: 'Site Preparation & Foundation',
-          description: 'Land acquisition, environmental clearance, and foundation work',
-          targetDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
-          completedDate: new Date(Date.now() - 85 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'completed',
-          fundReleaseAmount: 5000000,
-          progressPercentage: 100,
-          deliverables: ['Land acquisition completed', 'Environmental clearance obtained', 'Foundation work done'],
-        },
-        {
-          id: '2',
-          name: 'Primary Construction',
-          description: 'Main structural development and core infrastructure',
-          targetDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-          completedDate: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'completed',
-          fundReleaseAmount: 8000000,
-          progressPercentage: 100,
-          deliverables: ['Structural framework completed', 'Core systems installed'],
-        },
-        {
-          id: '3',
-          name: 'Equipment Installation',
-          description: 'Installation of machinery and technical equipment',
-          targetDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'in-progress',
-          fundReleaseAmount: 6000000,
-          progressPercentage: 65,
-          deliverables: ['Primary equipment installed', 'Testing phase initiated'],
-        },
-        {
-          id: '4',
-          name: 'Testing & Commissioning',
-          description: 'System testing, quality assurance, and final commissioning',
-          targetDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'pending',
-          fundReleaseAmount: 4000000,
-          progressPercentage: 0,
-          deliverables: ['Safety testing', 'Performance validation', 'Final commissioning'],
-        },
-      ]);
+      setMilestonesData([]); // Removed fallback mock data
     }
   };
 
@@ -298,6 +188,14 @@ export default function TransparencyPage() {
               onChange={(e) => {
                 const project = projects.find((p) => p.id === e.target.value);
                 setSelectedProject(project || null);
+                if (project) {
+                  setImpactData(prev => ({
+                    ...prev,
+                    sdgAlignment: {
+                      goals: (project as any).sdgGoals || [],
+                    }
+                  }));
+                }
               }}
               aria-label="Select project to view details"
               className="flex-1 min-w-[300px] px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"

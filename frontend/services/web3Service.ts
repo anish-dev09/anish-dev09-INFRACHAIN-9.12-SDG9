@@ -231,7 +231,7 @@ class Web3Service {
   /**
    * PHASE 8: Token Purchase Flow with Approval
    */
-  async purchaseTokens(projectId: string, amount: string): Promise<{
+  async purchaseTokens(projectId: number, amount: string): Promise<{
     txHash: string;
     tokensMinted: number;
   }> {
@@ -244,13 +244,13 @@ class Web3Service {
       const amountInWei = ethers.parseEther(amount);
 
       // Step 1: Estimate gas
-      const gasEstimate = await bondIssuanceContract.invest.estimateGas(
+      const gasEstimate = await bondIssuanceContract.investInProject.estimateGas(
         projectId,
         { value: amountInWei }
       );
 
       // Step 2: Execute purchase with 20% gas buffer
-      const tx = await bondIssuanceContract.invest(projectId, {
+      const tx = await bondIssuanceContract.investInProject(projectId, {
         value: amountInWei,
         gasLimit: gasEstimate * BigInt(120) / BigInt(100),
       });
@@ -332,7 +332,7 @@ class Web3Service {
   /**
    * Estimate gas for token purchase
    */
-  async estimateGasForPurchase(projectId: string, amount: string): Promise<{
+  async estimateGasForPurchase(projectId: number, amount: string): Promise<{
     gasLimit: bigint;
     gasPrice: bigint;
     estimatedCost: string;
@@ -346,7 +346,7 @@ class Web3Service {
       const amountInWei = ethers.parseEther(amount);
 
       // Estimate gas limit
-      const gasLimit = await bondIssuanceContract.invest.estimateGas(
+      const gasLimit = await bondIssuanceContract.investInProject.estimateGas(
         projectId,
         { value: amountInWei }
       );

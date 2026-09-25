@@ -42,12 +42,24 @@ export default function InvestmentFlow({ project, onClose }: InvestmentFlowProps
         return;
       }
       
+      try {
+        setLoading(true);
+        await apiService.validateInvestment(project.id, numAmount);
+      } catch (error: any) {
+        toast.error(error.response?.data?.error || 'Validation failed');
+        setLoading(false);
+        return;
+      } finally {
+        setLoading(false);
+      }
+      
       selectProject(project);
       setStep(2);
       
       // Estimate gas for the transaction
       try {
-        const estimate = await web3Service.estimateGasForPurchase(project.id, amount);
+        if (project.projectId === undefined) throw new Error('On-chain Project ID is missing');
+        const estimate = await web3Service.estimateGasForPurchase(project.projectId, amount);
         setGasEstimate(estimate);
       } catch (error) {
         console.error('Gas estimation failed:', error);
@@ -75,9 +87,11 @@ export default function InvestmentFlow({ project, onClose }: InvestmentFlowProps
       setLoading(true);
       startTransaction();
       
+      if (project.projectId === undefined) throw new Error('On-chain Project ID is missing');
+
       // PHASE 8: Blockchain token purchase
       const { txHash: transactionHash, tokensMinted } = await web3Service.purchaseTokens(
-        project.id,
+        project.projectId,
         amount
       );
 
@@ -85,7 +99,7 @@ export default function InvestmentFlow({ project, onClose }: InvestmentFlowProps
       
       // Call backend API to record investment
       const response = await apiService.createInvestment({
-        projectId: parseInt(project.id, 10),
+        projectId: project.id as unknown as number, // Backend expects UUID in projectId field for recordInvestment (it uses findByPk)
         amount: parseFloat(amount),
         tokensMinted,
         transactionHash,

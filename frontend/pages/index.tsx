@@ -57,7 +57,7 @@ export default function Home() {
                   <Link href="/auth/login" className="text-gray-600 hover:text-blue-600 font-medium">
                     Login
                   </Link>
-                  <Link href="/auth/register" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium">
+                  <Link href="/auth/login" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium">
                     Register
                   </Link>
                 </>

@@ -120,11 +120,14 @@ describe("Full Integration", function () {
       
       expect(tokensHeld).to.be.gt(0);
 
-      // 7. Claim Interest (will fail with zero interest, skip for now)
-      // const tokensBefore = await infrastructureBond.balanceOf(investor1.address);
-      // await interestCalculator.connect(investor1).claimInterest(1);
-      // const tokensAfter = await infrastructureBond.balanceOf(investor1.address);
-      // expect(tokensAfter).to.be.gt(tokensBefore);
+      // 7. Claim Interest
+      await ethers.provider.send("evm_increaseTime", [30 * 24 * 60 * 60]); // 30 days
+      await ethers.provider.send("evm_mine", []);
+
+      const tokensBefore = await infrastructureBond.balanceOf(investor1.address);
+      await interestCalculator.connect(investor1).claimInterest(1);
+      const tokensAfter = await infrastructureBond.balanceOf(investor1.address);
+      expect(tokensAfter).to.be.gt(tokensBefore);
     });
   });
 

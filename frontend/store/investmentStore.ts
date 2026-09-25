@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 
 interface Project {
   id: string;
+  projectId?: number; // On-chain ID
   name: string;
   description: string;
   targetFunding: number;

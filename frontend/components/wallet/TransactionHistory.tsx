@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '../../store/authStore';
-import web3Service from '../../services/web3Service';
-import { formatCurrency } from '../../services/tokenService';
 import { format } from 'date-fns';
+import apiService from '../../services/apiService';
 
 interface Transaction {
   blockNumber: number;
@@ -22,15 +21,23 @@ export default function TransactionHistory() {
 
     try {
       setLoading(true);
-      const txHistory = await web3Service.getTransactionHistory(walletAddress);
+      // Fetch real transactions from backend to get accurate timestamps and DB state
+      const response = await apiService.get('/investments/user');
       
-      // Enrich with timestamps (mock for demo)
-      const enrichedTx = txHistory.map((tx, index) => ({
-        ...tx,
-        timestamp: Date.now() - (index * 3600000), // Mock: 1 hour apart
-      }));
-
-      setTransactions(enrichedTx);
+      if (response.data && response.data.investments) {
+        const enrichedTx = response.data.investments.map((inv: any) => ({
+          blockNumber: inv.blockNumber || 0,
+          transactionHash: inv.transactionHash,
+          args: {
+            projectId: inv.projectId,
+            amount: inv.amount,
+            tokensMinted: inv.tokensMinted
+          },
+          timestamp: new Date(inv.createdAt).getTime(),
+          status: inv.status
+        }));
+        setTransactions(enrichedTx);
+      }
     } catch (error) {
       console.error('Error loading transaction history:', error);
     } finally {

@@ -6,8 +6,7 @@ module.exports = {
       id: {
         type: Sequelize.UUID,
         defaultValue: Sequelize.UUIDV4,
-        primaryKey: true,
-        allowNull: false
+        primaryKey: true
       },
       projectId: {
         type: Sequelize.INTEGER,
@@ -56,7 +55,7 @@ module.exports = {
       },
       managerId: {
         type: Sequelize.UUID,
-        allowNull: true,
+        allowNull: false,
         references: {
           model: 'users',
           key: 'id'
@@ -66,36 +65,44 @@ module.exports = {
       },
       status: {
         type: Sequelize.ENUM('draft', 'active', 'funded', 'in_progress', 'completed', 'cancelled'),
-        defaultValue: 'active',
+        defaultValue: 'draft',
         allowNull: false
       },
-      targetCompletionDate: {
-        type: Sequelize.DATE,
-        allowNull: false
+      images: {
+        type: Sequelize.JSONB,
+        defaultValue: []
       },
-      actualCompletionDate: {
+      documents: {
+        type: Sequelize.JSONB,
+        defaultValue: {}
+      },
+      startDate: {
         type: Sequelize.DATE,
         allowNull: true
+      },
+      expectedEndDate: {
+        type: Sequelize.DATE,
+        allowNull: true
+      },
+      actualEndDate: {
+        type: Sequelize.DATE,
+        allowNull: true
+      },
+      sdgGoals: {
+        type: Sequelize.JSONB,
+        defaultValue: [9]
       },
       contractAddress: {
         type: Sequelize.STRING(42),
         allowNull: true
       },
-      milestoneCount: {
-        type: Sequelize.INTEGER,
-        defaultValue: 0
+      transactionHash: {
+        type: Sequelize.STRING(66),
+        allowNull: true
       },
       investorCount: {
         type: Sequelize.INTEGER,
         defaultValue: 0
-      },
-      impactMetrics: {
-        type: Sequelize.JSONB,
-        defaultValue: {}
-      },
-      metadata: {
-        type: Sequelize.JSONB,
-        defaultValue: {}
       },
       createdAt: {
         type: Sequelize.DATE,
@@ -108,8 +115,8 @@ module.exports = {
     });
 
     await queryInterface.addIndex('projects', ['projectId']);
-    await queryInterface.addIndex('projects', ['category']);
     await queryInterface.addIndex('projects', ['status']);
+    await queryInterface.addIndex('projects', ['category']);
     await queryInterface.addIndex('projects', ['managerId']);
   },
 

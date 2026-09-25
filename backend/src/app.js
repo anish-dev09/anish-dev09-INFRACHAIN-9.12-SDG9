@@ -52,7 +52,9 @@ app.get('/health', async (req, res) => {
   let blockchainStatus = 'disconnected';
   try {
     if (blockchainService.provider) {
-      await blockchainService.provider.getBlockNumber();
+      // Set a short timeout for the RPC check so it doesn't hang the health endpoint
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('RPC timeout')), 3000));
+      await Promise.race([blockchainService.provider.getBlockNumber(), timeoutPromise]);
       blockchainStatus = 'connected';
     } else {
       blockchainStatus = 'not_configured';
@@ -61,10 +63,28 @@ app.get('/health', async (req, res) => {
     blockchainStatus = 'disconnected';
   }
 
-  const isHealthy = dbStatus === 'connected';
-  res.status(isHealthy ? 200 : 503).json({
-    status: isHealthy ? 'OK' : 'DEGRADED',
-    message: isHealthy ? 'INFRACHAIN API is running' : 'INFRACHAIN API is operating in degraded mode',
+  let overallStatus = 'UNHEALTHY';
+  let httpCode = 503;
+  let message = 'INFRACHAIN API is unavailable';
+
+  if (dbStatus === 'connected' && blockchainStatus === 'connected') {
+    overallStatus = 'HEALTHY';
+    httpCode = 200;
+    message = 'INFRACHAIN API is running normally';
+  } else if (dbStatus === 'connected' && blockchainStatus !== 'connected') {
+    overallStatus = 'DEGRADED';
+    httpCode = 200;
+    message = 'INFRACHAIN API is running in degraded mode (Blockchain RPC unavailable)';
+  } else {
+    // If DB is disconnected, the API is functionally unhealthy
+    overallStatus = 'UNHEALTHY';
+    httpCode = 503;
+    message = 'INFRACHAIN API is unhealthy (Database unavailable)';
+  }
+
+  res.status(httpCode).json({
+    status: overallStatus,
+    message: message,
     timestamp: new Date().toISOString(),
     database: dbStatus,
     blockchain: blockchainStatus
@@ -100,7 +120,7 @@ const startServer = async () => {
   try {
     // Test database connection
     const dbConnected = await testConnection();
-    
+
     // Sync database models (development only, when database is connected)
     if (process.env.NODE_ENV === 'development' && dbConnected) {
       await sequelize.sync({ alter: false });

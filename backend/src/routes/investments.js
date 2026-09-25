@@ -25,6 +25,13 @@ router.get('/stats', authMiddleware, investmentController.getUserInvestmentStats
 router.get('/project/:projectId', authMiddleware, investmentController.getProjectInvestments);
 
 /**
+ * @route   POST /api/investments/validate
+ * @desc    Validate an investment intent before processing on-chain
+ * @access  Private
+ */
+router.post('/validate', authMiddleware, investmentController.validateInvestment);
+
+/**
  * @route   POST /api/investments
  * @desc    Record investment after blockchain transaction
  * @access  Private
